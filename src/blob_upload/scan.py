@@ -10,6 +10,11 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 
+# ext4 creates this root-only directory at the root of every volume. It is filesystem
+# housekeeping, not data, so a real directory with this name at the source root is ignored.
+# The same name anywhere deeper is treated like any other folder.
+IGNORED_ROOT_DIRS = frozenset({"lost+found"})
+
 
 class SourceError(Exception):
     """The source root itself is missing, not a directory, or cannot be listed."""
@@ -45,6 +50,13 @@ def scan(source_path: Path | str) -> SourceScan:
         unreadable.append(_rel(root, err.filename or str(root)))
 
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=on_error):
+        if dirpath == str(root):
+            # Prune in place so os.walk never tries to list it (which fails for non-root users).
+            # A symlink with this name is not pruned: it is still reported as a skipped symlink.
+            dirnames[:] = [
+                d for d in dirnames
+                if not (d in IGNORED_ROOT_DIRS and not os.path.islink(os.path.join(dirpath, d)))
+            ]
         for name in sorted(dirnames):
             full = os.path.join(dirpath, name)
             if os.path.islink(full):

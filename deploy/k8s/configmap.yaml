@@ -9,10 +9,10 @@ metadata:
   labels:
     app.kubernetes.io/name: blob-upload
 data:
-  AZURE_CLIENT_ID: "<service-principal-client-id-guid>"
-  AZURE_TENANT_ID: "<tenant-id-guid>"
-  STORAGE_ACCOUNT_NAME: "<target-storage-account>"
-  STORAGE_CONTAINER_NAME: "<target-container>"
+  AZURE_CLIENT_ID: "7aed71cb-78fa-4a49-96e2-8cc373767d78"
+  AZURE_TENANT_ID: "e10b6b02-6085-4912-9810-31f6fc637e88"
+  STORAGE_ACCOUNT_NAME: "stuatsim9273"
+  STORAGE_CONTAINER_NAME: "uploads"
   SOURCE_PATH: "/data"
   # Optional virtual folder inside the container, e.g. "inbound/app1". Empty = container root.
   DESTINATION_PREFIX: ""

@@ -107,3 +107,61 @@ def test_scan_never_opens_files(source_dir, monkeypatch):
 
     monkeypatch.setattr("builtins.open", no_open)
     assert scan(source_dir).file_count == 4
+
+
+def _walk_raising_for(name):
+    """Wrap os.walk so listing a directory called `name` fails, as a root-only dir does in the pod."""
+    real_walk = os.walk
+
+    def fake_walk(top, topdown=True, onerror=None, followlinks=False):
+        for dirpath, dirnames, filenames in real_walk(top, topdown, onerror, followlinks):
+            if os.path.basename(dirpath) == name and dirpath != os.fspath(top):
+                err = PermissionError(13, "Permission denied")
+                err.filename = dirpath
+                onerror(err)
+                dirnames[:] = []
+                continue
+            yield dirpath, dirnames, filenames
+
+    return fake_walk
+
+
+def test_root_lost_and_found_ignored_even_if_unreadable(source_dir, monkeypatch):
+    (source_dir / "a.txt").write_bytes(b"123")
+    (source_dir / "lost+found").mkdir()
+    (source_dir / "lost+found" / "#12345").write_bytes(b"x" * 50)
+    monkeypatch.setattr("blob_upload.scan.os.walk", _walk_raising_for("lost+found"))
+    result = scan(source_dir)
+    assert result.file_count == 1  # the file inside lost+found is not counted
+    assert result.total_bytes == 3
+    assert result.unreadable == ()  # and the unreadable dir is not an error
+    assert result.skipped_symlinks == ()
+
+
+def test_root_lost_and_found_ignored_when_readable(source_dir):
+    (source_dir / "lost+found").mkdir()
+    (source_dir / "lost+found" / "orphan").write_bytes(b"x" * 7)
+    result = scan(source_dir)
+    assert (result.file_count, result.total_bytes, result.unreadable) == (0, 0, ())
+
+
+def test_nested_lost_and_found_is_a_normal_folder(source_dir, monkeypatch):
+    (source_dir / "sub" / "lost+found").mkdir(parents=True)
+    (source_dir / "sub" / "lost+found" / "f.txt").write_bytes(b"12")
+    assert scan(source_dir).file_count == 1  # counted like any other folder
+
+    monkeypatch.setattr("blob_upload.scan.os.walk", _walk_raising_for("lost+found"))
+    assert scan(source_dir).unreadable == ("sub/lost+found",)  # and still an error if unreadable
+
+
+def test_root_lost_and_found_file_is_a_normal_file(source_dir):
+    (source_dir / "lost+found").write_bytes(b"1234")
+    result = scan(source_dir)
+    assert (result.file_count, result.total_bytes) == (1, 4)
+
+
+def test_root_lost_and_found_symlink_still_reported(source_dir, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    try_symlink(outside, source_dir / "lost+found", is_dir=True)
+    assert scan(source_dir).skipped_symlinks == ("lost+found",)

@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: PersistentVolumeClaim          # the volume request
+metadata: {name: data-pvc, namespace: uploads}
+spec:
+  accessModes: [ReadWriteOnce]       # one pod at a time
+  storageClassName: managed-csi      # Azure disk
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Pod                            # temporary pod that writes the files
+metadata: {name: seed, namespace: uploads}
+spec:
+  restartPolicy: Never
+  containers:
+  - name: seed
+    image: busybox
+    command: ["sh","-c","for i in 1 2 3; do echo file$i > /data/file$i.txt; done; mkdir -p /data/sub && echo nested > /data/sub/n.txt"]
+    volumeMounts: [{name: data, mountPath: /data}]
+  volumes:
+  - name: data
+    persistentVolumeClaim: {claimName: data-pvc}

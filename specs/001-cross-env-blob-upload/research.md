@@ -134,7 +134,11 @@ includes a check for each one.
 
 - **Decision**: Before running azcopy, walk the source with `os.walk(followlinks=False)` to count
   regular files and total bytes. It lists symbolic links as skipped, and fails early if the
-  source is missing or unreadable. azcopy is run without `--follow-symlinks`.
+  source is missing or unreadable. azcopy is run without `--follow-symlinks`. A real directory
+  named `lost+found` at the source root is pruned before the walk enters it: ext4 creates it
+  root-only (mode 0700) on every volume, so the non-root job can't list it, and it holds
+  filesystem recovery data, not source files. A symlink with that name, or the name at any
+  deeper level, gets no special treatment.
 - **Rationale**: Gives an independent "files found" count for the summary (FR-013), reports
   symbolic links explicitly (FR-018), and handles the empty-volume case (success with 0 files).
   At about 10 files it costs nothing, and it only reads metadata (FR-016).

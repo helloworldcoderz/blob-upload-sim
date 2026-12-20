@@ -287,6 +287,7 @@ failure finishes the copy.
 - [ ] T046 Against the pinned azcopy, run the five checks in quickstart.md §6: time-only skip, EndOfJob field names, exit codes, symlink handling, and error text patterns. Adjust the field-mapping and pattern tables in `src/blob_upload/runner.py` if needed, and record the results under the matching items in `specs/001-cross-env-blob-upload/research.md` (R2, R5, R6, R8).
 - [X] T047 [P] Scan the repository and the build context for secrets. There must be no `*.pfx`, `*.p12`, `*.pem` or `*.key` files and no password-like literals outside test fakes. `docker history --no-trunc` must show no secret references (quickstart §2).
 - [ ] T048 Run the full validation in `specs/001-cross-env-blob-upload/quickstart.md`, V1–V12, on AKS, and record pass/fail for each scenario, including SC-002 timings.
+- [X] T049 Fix found during the first AKS run: ignore a real `lost+found` directory at the source root in `src/blob_upload/scan.py` (ext4 creates it root-only, which made a fully successful run exit 3). Tests in `tests/unit/test_scan.py` and `tests/unit/test_main.py`; spec Edge Cases, data-model.md `SourceScan` and research.md R8 updated.
 
 ---
 

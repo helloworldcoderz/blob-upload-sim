@@ -27,7 +27,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: blob-upload
-          image: <acr-name>.azurecr.io/blob-upload:<tag>
+          image: acrprodsim9273.azurecr.io/uploader:2
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
@@ -72,7 +72,7 @@ spec:
       volumes:
         - name: source
           persistentVolumeClaim:
-            claimName: <source-pvc-name>
+            claimName: data-pvc
             readOnly: true
         - name: credentials
           secret:

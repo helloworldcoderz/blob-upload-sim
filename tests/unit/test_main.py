@@ -141,6 +141,20 @@ def test_unreadable_subdirectory_fails_run(base_env, tree, capsys, monkeypatch):
     assert {"path": "locked", "reason": "directory not readable"} in summary["failures"]
 
 
+def test_root_lost_and_found_does_not_fail_run(base_env, tree, capsys, monkeypatch):
+    """Regression: on a fresh ext4 PVC the root-only lost+found made a fully successful run exit 3."""
+    from .test_scan import _walk_raising_for
+
+    (tree / "lost+found").mkdir()
+    monkeypatch.setattr("blob_upload.scan.os.walk", _walk_raising_for("lost+found"))
+    code, _ = run(base_env, (0, az.output(az.init(), az.end(transferred=3, bytes_=12)), ""))
+    assert code == 0
+    summary = summaries(records(capsys))[0]
+    assert summary["status"] == "success"
+    assert (summary["files_found"], summary["uploaded"], summary["failed"]) == (3, 3, 0)
+    assert summary["failures"] == []
+
+
 def test_empty_volume_success(base_env, capsys):
     code, _ = run(base_env, (0, az.output(az.init(), az.end(transferred=0, bytes_=0)), ""))
     assert code == 0

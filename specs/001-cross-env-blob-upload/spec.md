@@ -139,6 +139,10 @@ any part of them; there must be no matches.
   the run fail. The remaining files are still attempted.
 - **Symbolic links**: The job does not follow them and reports them as skipped, which avoids
   loops and copying outside the volume.
+- **Filesystem housekeeping folder**: Many volumes have a `lost+found` folder at their root that
+  the filesystem creates and only an administrator can open. The job ignores a folder with that
+  exact name at the volume root: it is not counted as found and its being unreadable is not a
+  failure. A folder with that name deeper in the tree is treated like any other folder.
 - **Objects with no source file**: Objects already in the container that have no matching
   source file are left untouched.
 - **Network interruptions**: Transient errors are retried a limited number of times. Errors

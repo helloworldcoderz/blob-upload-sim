@@ -35,10 +35,10 @@ Result of walking `source_path` before azcopy runs (research R8).
 
 | Field | Type | Notes |
 |---|---|---|
-| `file_count` | int | Number of regular files, recursive. |
+| `file_count` | int | Number of regular files, recursive. A `lost+found` directory at the source root is never entered, so files in it are not counted. |
 | `total_bytes` | int | Sum of their sizes. |
 | `skipped_symlinks` | tuple[str, ...] | Relative paths of symbolic links, which are not followed. |
-| `unreadable` | tuple[str, ...] | Relative paths of directories that couldn't be listed. |
+| `unreadable` | tuple[str, ...] | Relative paths of directories that couldn't be listed. Never contains the ignored root `lost+found`. |
 
 ## AzcopyInvocation
 
