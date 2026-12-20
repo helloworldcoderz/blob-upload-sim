@@ -94,13 +94,13 @@ A Job can't be re-applied in place. To re-run it, run
 | V3 | Changed and new file | Change one file (`touch` and edit it) and add one new file, then re-run | `uploaded: 2`. The container shows the new content. | US3 |
 | V4 | Extra blob is kept | Upload an unrelated blob into the target path, then re-run | The blob is still there afterwards. | FR-009 |
 | V5 | Bad config | Remove `STORAGE_CONTAINER_NAME` from the ConfigMap | Exit 2. `config.invalid` names `STORAGE_CONTAINER_NAME`. No azcopy run. | US2, FR-007 |
-| V6 | Wrong password | Recreate the Secret with a wrong password (a distinctive throwaway string such as `Zz-NOT-REAL-9f3e`) | Exit 4 after **1** attempt, with no retries. `error` mentions authentication. The string appears nowhere in `kubectl logs`. | US2, US4, FR-011, SC-003, SC-004 |
-| V7 | Missing container | Point `STORAGE_CONTAINER_NAME` at a container that doesn't exist | Exit 4, with no retries. | FR-011 |
-| V8 | Transient failure | Temporarily block egress (for example with a NetworkPolicy) and use `RETRY_BACKOFF_SECONDS=1` | `retry.wait` records for attempts 1→2→3→4, then exit 3. | FR-010, R6 |
-| V9 | Symbolic link | Add a symlink inside the source tree | `scan.symlink_skipped` is logged. The target is not uploaded. | FR-018 |
+| V6 | Wrong password | Recreate the Secret with a wrong password (a distinctive throwaway string such as `Zz-NOT-REAL-9f3e`) | Exit 3. `error` holds azcopy's sign-in error. The string appears nowhere in `kubectl logs`. | US2, US4, FR-011, SC-003, SC-004 |
+| V7 | Missing container | Point `STORAGE_CONTAINER_NAME` at a container that doesn't exist | Exit 3. `error` says the container doesn't exist. | FR-011 |
+| V8 | Transient failure | Temporarily block egress (for example with a NetworkPolicy) | Exit 3 once azcopy gives up. The Job re-runs the pod up to `backoffLimit` times, then is marked `Failed`. | FR-010 |
+| V9 | *(removed 2026-12-20)* | The source volume holds no symbolic links (FR-018 amended). | — | — |
 | V10 | Empty volume | Point `SOURCE_PATH` at an empty directory | Exit 0, `files_found: 0`. | Edge cases |
 | V11 | Security posture | `kubectl get pod -l job-name=blob-upload -o yaml` | `runAsNonRoot: true`, `readOnlyRootFilesystem: true`, the PVC and Secret mounts are `readOnly: true`, capabilities drop `ALL`. | Principle VI |
-| V12 | Credential scan | Run V1, V6 and V8 with `LOG_LEVEL=DEBUG`, then grep all logs for the password, `BEGIN`, `sig=` and `Bearer` | No matches. | FR-015, SC-004 |
+| V12 | Credential scan | Run V1, V6 and V8, then grep all logs for the password, `BEGIN`, `sig=` and `Bearer` | No matches. | FR-015, SC-004 |
 
 ## 6. Checks to run once against the pinned azcopy version
 
@@ -111,6 +111,6 @@ Research marked these behaviours **verify**. Confirm each one once when you pin
 2. The JSON `EndOfJob` summary field names: `JobStatus`, and the failed, completed and skipped
    counters (R5). The parser's field mapping must match them.
 3. Exit codes for `Completed`, `CompletedWithErrors` and `Failed` (R5).
-4. Symlinks are skipped when `--follow-symlinks` isn't given (R8).
-5. The error text for a bad certificate password, a 403 and a missing container contains the
-   patterns used for classification (R6).
+4. *(Removed 2026-12-20: the volume holds no symlinks.)*
+5. *(Removed 2026-12-20: the wrapper no longer classifies error text. azcopy's message is shown
+   as-is.)*

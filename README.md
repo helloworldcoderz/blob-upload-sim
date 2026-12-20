@@ -14,16 +14,20 @@ Design documents are in [specs/001-cross-env-blob-upload/](specs/001-cross-env-b
 
 ## How it works
 
+Everything is in one file, [src/blob_upload/upload.py](src/blob_upload/upload.py).
+
 1. Validates all settings from environment variables, before any network call.
-2. Scans the source folder: counts files and reports symbolic links, which it does not follow.
-3. Runs `azcopy sync <source> https://<account>.blob.core.windows.net/<container>[/<prefix>]`.
+2. Counts the files in the source folder, for the summary.
+3. Runs `azcopy sync <source> https://<account>.blob.core.windows.net/<container>[/<prefix>]`
+   once.
    - Sign-in uses azcopy's service-principal certificate auto-login. Credentials are passed only
      through the azcopy process environment, never on the command line.
    - Files whose modification time isn't newer than the blob's are skipped.
    - Blobs that have no source file are never deleted.
-4. Retries transient failures with backoff of 10 s, 20 s and 40 s (3 retries by default).
-   Sign-in, permission and missing-container errors fail immediately.
-5. Writes a `run.summary` JSON record and exits.
+   - azcopy retries failed requests itself. If the whole run fails, the Job re-runs the pod up
+     to twice (`backoffLimit: 2`).
+4. Writes a `run.summary` JSON record and exits. The certificate password is masked in every
+   log line.
 
 ## Configuration
 
@@ -40,10 +44,7 @@ All settings are environment variables. The full contract, including validation 
 | `DESTINATION_PREFIX` | no | none | Virtual folder inside the container |
 | `CERT_PATH` | no | `/var/run/secrets/blob-upload/cert.pfx` | PFX file from the Secret volume |
 | `CERT_PASSWORD` | no | empty | PFX password, from the Secret. **Never logged.** |
-| `MAX_RETRIES` | no | `3` | Retries after the first attempt (0–10) |
-| `RETRY_BACKOFF_SECONDS` | no | `10` | Backoff base (10, 20, 40 …) |
-| `AZCOPY_TIMEOUT_SECONDS` | no | `900` | Time limit per attempt |
-| `LOG_LEVEL` | no | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` |
+| `AZCOPY_TIMEOUT_SECONDS` | no | `900` | Time limit for the azcopy run |
 
 The Job manifest also sets `HOME`, `AZCOPY_LOG_LOCATION` and `AZCOPY_JOB_PLAN_LOCATION` to
 `/tmp`, which is an emptyDir, because the container's root filesystem is read-only.
@@ -55,8 +56,7 @@ The Job manifest also sets `HOME`, `AZCOPY_LOG_LOCATION` and `AZCOPY_JOB_PLAN_LO
 | `0` | Every file was uploaded or skipped as unchanged |
 | `1` | Internal error, or the azcopy binary is missing |
 | `2` | Configuration error: a missing or invalid variable, or the source folder or certificate can't be read |
-| `3` | The transfer still failed after all retries, or a source folder couldn't be read |
-| `4` | Sign-in rejected, permission denied, or the container doesn't exist (not retried) |
+| `3` | azcopy reported a failure: failed files, sign-in rejected, permission denied, missing container, network error, or timeout. The summary's `error` field holds azcopy's message. |
 
 The log format and every event are described in
 [contracts/cli-contract.md](specs/001-cross-env-blob-upload/contracts/cli-contract.md).
@@ -121,5 +121,6 @@ The last log line is always the `run.summary` record:
 kubectl -n <namespace> logs job/blob-upload | grep '"event": "run.summary"'
 ```
 
-It contains `status`, `exit_code`, `files_found`, `uploaded`, `skipped`, `failed`, `attempts`,
-`duration_seconds`, `failures` (relative path and reason for each failed file) and `error`.
+It contains `status`, `exit_code`, `files_found`, `uploaded`, `skipped`, `failed`,
+`bytes_uploaded`, `duration_seconds`, `failures` (path and reason for each failed file azcopy
+reports) and `error`.

@@ -18,13 +18,31 @@ The approach is a small Python 3.12 wrapper, written with the standard library o
    (`AZCOPY_AUTO_LOGIN_TYPE=SPN`). The certificate is a PFX file from a read-only Secret volume,
    and its password comes from the Secret. These go into the child process environment only.
 3. **Command**: it builds the azcopy command with a pure, unit-tested function.
-4. **Run**: it runs azcopy with up to 3 retries. Authentication, permission and missing-container
-   errors are not retried.
-5. **Result**: it parses azcopy's JSON output into a single result. It emits redacted JSON logs
-   and a final `run.summary` record.
+4. **Run**: it runs azcopy once, with a time limit. azcopy retries failed requests itself.
+   *(Amended 2026-12-20.)*
+5. **Result**: it reads azcopy's JSON output and emits JSON logs, with the password masked, and
+   a final `run.summary` record.
 
 The image is `python:3.12-slim` plus a pinned, checksum-verified azcopy binary, running as
 UID 10001. It is pushed to ACR.
+
+### Amendment 2026-12-20: simplified wrapper
+
+The first implementation spread steps 1–5 over seven modules (about 1,100 lines). It was
+replaced by a single file, `src/blob_upload/upload.py` (about 210 lines of code), that leans on
+azcopy for everything it already does:
+
+- **Kept**: environment-only settings checked at startup, the pure and unit-tested command
+  builder, certificate sign-in through child-env variables only, JSON-lines logs, the masked
+  password, a `run.summary` record, and a non-zero exit on any failure.
+- **Removed**: the wrapper's retry loop and backoff (azcopy retries each request itself; the
+  Job's `backoffLimit` re-runs a failed pod), error classification and exit code 4, the
+  `azcopy jobs show` follow-up, pattern-based redaction (the wrapper only ever holds the
+  password), the symlink scan and its report (the volume holds no links, FR-018 amended), and
+  the `MAX_RETRIES`, `RETRY_BACKOFF_SECONDS` and `LOG_LEVEL` settings.
+
+Where the sections below describe the removed parts, the contracts, the
+[data model](./data-model.md) and this amendment take precedence.
 
 ## Technical Context
 
@@ -66,9 +84,9 @@ manual end-to-end check follows [quickstart.md](./quickstart.md).
 |---|---|---|---|---|
 | I | No secrets in code or images | The PFX file and password exist only in a Kubernetes Secret the operator creates out of band. Nothing is committed and no Secret manifest is included. Credentials reach azcopy through child-env variables, never argv (R3, R4). `.dockerignore` and `.gitignore` exclude `*.pfx`, `*.p12`, `*.pem`, `*.key` and `.env`. Tests use fake values. | PASS | PASS |
 | II | Environment-only configuration | Every setting comes from an environment variable ([contracts/environment.md](./contracts/environment.md)). All problems are reported together, by variable name, before any network call. Exit code 2. | PASS | PASS |
-| III | Non-zero exit on any failure | Exit codes 1, 2, 3 and 4 ([contracts/cli-contract.md](./contracts/cli-contract.md)). Success requires exit code 0, `JobStatus=Completed` **and** 0 failed transfers. A missing summary counts as failure (R5). Job `backoffLimit: 0`. | PASS | PASS |
-| IV | Structured, credential-safe logging | JSON-lines logging with the stdlib. A redaction filter on the handler masks registered secret values and known secret patterns. azcopy output is redacted before it is logged, and the environment is never logged (R7). Redaction has unit tests, and quickstart V12 checks it end to end. | PASS | PASS |
-| V | Tested command-building logic | `command.build(config)` is pure and returns argv, env overrides and the URL ([contracts/azcopy-invocation.md](./contracts/azcopy-invocation.md)). pytest covers it along with config, redaction, output parsing and retries, with no network or certificates. | PASS | PASS |
+| III | Non-zero exit on any failure | Exit codes 1, 2 and 3 ([contracts/cli-contract.md](./contracts/cli-contract.md)). Success requires exit code 0 **and** 0 failed transfers **and** an OK or absent `JobStatus`. *(Amended 2026-12-20.)* | PASS | PASS |
+| IV | Structured, credential-safe logging | JSON-lines logging with the stdlib. Every string in every record, and azcopy's whole output streams, are masked for the password, the only secret the wrapper holds. argv carries no secret and the environment is never logged. Masking has unit tests, and quickstart V12 checks it end to end. *(Amended 2026-12-20.)* | PASS | PASS |
+| V | Tested command-building logic | `upload.build_command(config)` is pure and returns argv and env overrides ([contracts/azcopy-invocation.md](./contracts/azcopy-invocation.md)). pytest covers it along with config, output parsing, exit codes and masking, with no network or certificates. | PASS | PASS |
 | VI | Least-privilege Kubernetes runtime | `runAsNonRoot`, UID/GID 10001, pod `fsGroup: 10001` so the non-root user can read the 0440 PFX mount, no privilege escalation, all capabilities dropped, `readOnlyRootFilesystem: true`, seccomp RuntimeDefault. The PVC is `readOnly` on both the claim and the mount. The Secret volume is read-only with mode 0440. No service-account token (R10). | PASS | PASS |
 | — | Technology constraints | Python 3.12. Runtime dependencies: none beyond the stdlib (azcopy was chosen by the user). pytest is kept in `requirements-dev.txt`. Base image and azcopy pinned. | PASS | PASS |
 
@@ -99,23 +117,15 @@ specs/001-cross-env-blob-upload/
 src/
 └── blob_upload/
     ├── __init__.py
-    ├── __main__.py        # Entrypoint: run main(), sys.exit(code)
-    ├── main.py            # Coordinates load → scan → attempts → summary → exit code
-    ├── config.py          # Config dataclass, Secret wrapper, load(environ) with validation
-    ├── command.py         # PURE: build(config) -> AzcopyInvocation; prefix/URL normalisation
-    ├── scan.py            # Walks the source tree: counts, symlinks, unreadable dirs
-    ├── runner.py          # Runs azcopy, parses JSON lines, classifies errors, retry loop
-    ├── redact.py          # Secret-value and pattern redaction
-    └── logging_setup.py   # JSON formatter + redaction filter
+    ├── __main__.py        # Entrypoint: raise SystemExit(upload.main())
+    └── upload.py          # read_config → build_command (PURE) → run azcopy once →
+                           #   parse_output → JSON summary → exit code
 
 tests/
 └── unit/
-    ├── test_config.py
-    ├── test_command.py
-    ├── test_scan.py       # Uses pytest tmp_path, including a symlink case
-    ├── test_runner.py     # Fake process output, classification, retry/backoff with injected sleep
-    ├── test_redact.py
-    └── test_main.py       # Exit-code mapping, summary record, no secret in captured output
+    ├── conftest.py        # Fake credentials, tmp source dir and cert file
+    ├── azcopy_samples.py  # Builders for fake azcopy JSON lines, FakeProcess
+    └── test_upload.py     # Config, command, parsing, exit codes, password never logged
 
 deploy/
 └── k8s/
@@ -131,10 +141,10 @@ requirements-dev.txt       # pytest==<pinned>
 README.md                  # Usage, env table (links to contract), secret creation
 ```
 
-**Structure Decision**: A single small package under `src/blob_upload/`. The **pure** modules
-(`config`, `command`, `redact`, and the parsing and classification parts of `runner`) are
-separate from the ones with side effects (`main`, `scan`, and process execution in `runner`), so
-Principle V's tests need no mocks of the network or filesystem beyond `tmp_path`. Deployment
+**Structure Decision** *(amended 2026-12-20)*: One module, `upload.py`. Inside it, the pure
+functions (`build_command`, `destination_url`, `parse_output`) are separate from the one that
+runs azcopy (`main`, which takes the process runner as a parameter), so Principle V's tests need
+no network and no real azcopy. Deployment
 manifests live under `deploy/k8s/`. There is deliberately no Secret manifest.
 
 ## Complexity Tracking
@@ -144,8 +154,8 @@ last-modified time only, which matches `azcopy sync`; see research R2.)
 
 ## Post-Design Notes
 
-- **Interpretation of "retries up to 3 times"**: up to 3 retries after the first attempt, so at
-  most 4 attempts, with backoff of 10, 20 and 40 s. This can be changed through `MAX_RETRIES`.
+- **Retries** *(amended 2026-12-20)*: the wrapper runs azcopy once. azcopy retries failed
+  requests itself, and the Job's `backoffLimit: 2` re-runs a failed pod up to twice. A re-run is
+  cheap because unchanged files are skipped.
 - **azcopy behaviours to check against the pinned release** are listed in quickstart §6. The
-  parser's field mapping and the error patterns are configured in one place in `runner.py`, so
-  they're easy to adjust.
+  `EndOfJob` field names are read in one place, `upload.parse_output`.

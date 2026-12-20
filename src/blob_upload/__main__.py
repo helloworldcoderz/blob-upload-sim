@@ -1,3 +1,3 @@
-from .main import main
+from .upload import main
 
 raise SystemExit(main())

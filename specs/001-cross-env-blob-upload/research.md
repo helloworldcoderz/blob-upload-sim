@@ -77,6 +77,11 @@ includes a check for each one.
 
 ## R5. Success and failure detection
 
+> **Amended 2026-12-20**: the success rule is now: exit code 0, 0 failed transfers, and a
+> `JobStatus` of `Completed` or `CompletedWithSkipped` *or no `EndOfJob` at all* (azcopy may
+> print only "No transfers were scheduled."). The `azcopy jobs show` follow-up was dropped; the
+> failed-file list comes from `EndOfJob.FailedTransfers` when azcopy includes it.
+
 - **Decision**: Run azcopy with `--output-type=json`. Parse its JSON-lines stdout and decide the
   outcome from the `EndOfJob` message's summary (`JobStatus` and the failed-transfer counts),
   **together with** the process exit code. An attempt succeeds only if the exit code is 0,
@@ -91,6 +96,11 @@ includes a check for each one.
   (R9), so the job ID can still be looked up there.
 
 ## R6. Retries and non-retryable failures
+
+> **Superseded 2026-12-20**: the wrapper's retry loop, backoff and error classification were
+> removed. azcopy's internal per-request retries cover FR-010, and the Job uses
+> `backoffLimit: 2` for whole-run failures such as a DNS or token-endpoint blip. Sign-in,
+> permission and missing-container errors now end with exit code 3, with azcopy's message.
 
 - **Decision**:
   - `MAX_RETRIES` defaults to `3`: up to 3 retries after the first attempt, so at most 4
@@ -112,6 +122,11 @@ includes a check for each one.
 
 ## R7. Credential-safe structured logging
 
+> **Amended 2026-12-20**: pattern-based redaction (PEM, `sig=`, Bearer) was removed. The wrapper
+> never reads the certificate or handles tokens, so the only secret it can leak is the password.
+> That value is masked in every log record and in azcopy's whole output streams. The JSON
+> logger is a small function, not stdlib `logging`.
+
 - **Decision**:
   - Use stdlib `logging` with a small JSON formatter: one object per line on stdout, with fields
     `ts`, `level`, `event`, `msg`, plus extra fields.
@@ -131,6 +146,11 @@ includes a check for each one.
   for about 30 lines of stdlib code.
 
 ## R8. Pre-scan of the source tree
+
+> **Amended 2026-12-20**: the pre-scan is now a plain `os.walk` file count, used only for
+> `files_found` and to work out `skipped`. Symlinks are no longer detected or reported (the
+> volume holds none, FR-018 amended), and unreadable folders no longer fail the run by
+> themselves; azcopy reports files it can't read as failed.
 
 - **Decision**: Before running azcopy, walk the source with `os.walk(followlinks=False)` to count
   regular files and total bytes. It lists symbolic links as skipped, and fails early if the

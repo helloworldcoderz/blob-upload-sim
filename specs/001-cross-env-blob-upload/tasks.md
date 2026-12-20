@@ -371,3 +371,23 @@ Task: "T023 Create deploy/k8s/job.yaml"
 - Never use a real certificate, password, client ID or tenant ID in tests, docs or manifests.
   Use the fake values given in the tasks.
 - Commit after each phase's pytest checkpoint.
+
+---
+
+## Phase 8: Simplification (amendment 2026-12-20)
+
+**Goal**: Replace the seven-module wrapper with one file, now that the volume is known to hold
+no symbolic links and azcopy's own retries are judged enough. See the plan's amendment.
+
+- [x] T100 Amend spec.md: FR-006, FR-010, FR-011, FR-013 and FR-018, edge cases, assumptions
+- [x] T101 Rewrite contracts/cli-contract.md (exit codes 0–3, fewer events), environment.md
+  (drop `MAX_RETRIES`, `RETRY_BACKOFF_SECONDS` and `LOG_LEVEL`) and azcopy-invocation.md
+- [x] T102 Rewrite data-model.md; add amendment notes to plan.md, research.md and quickstart.md
+- [x] T103 Implement src/blob_upload/upload.py and point src/blob_upload/__main__.py at it
+- [x] T104 Delete main.py, config.py, command.py, runner.py, scan.py, redact.py and
+  logging_setup.py, and their tests
+- [x] T105 Write tests/unit/test_upload.py: config, command, parsing, exit codes, password
+  masking
+- [x] T106 Update deploy/k8s/configmap.yaml (remove dropped settings) and deploy/k8s/job.yaml
+  (`backoffLimit: 2`)
+- [x] T107 Update README.md

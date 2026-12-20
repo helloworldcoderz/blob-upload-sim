@@ -16,6 +16,11 @@
 - Q: Roughly how much data will a typical run need to copy, in number of files and total size? → A: About 10 files, under 20 MB in total.
 - Q: Is the technical account registered in the same identity directory (tenant) as the environment where the job runs, or in the target environment's directory? → A: Same directory: both environments share one tenant, and only the storage account differs.
 
+### Session 2026-12-20 (simplification)
+
+- Q: Can the source volume contain symbolic links? → A: No, never. The job therefore no longer looks for links or reports them (FR-018 amended).
+- Q: Should the job keep its own retry loop and error classification on top of azcopy? → A: No. azcopy's built-in per-request retries are enough, and a failed run is simply re-run, which is safe because unchanged files are skipped (FR-010 and FR-011 amended).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Copy the full volume tree to the target container (Priority: P1)
@@ -67,8 +72,8 @@ cause.
 1. **Given** all files were copied or skipped as unchanged, **When** the job ends, **Then** it
    reports success and a summary with counts of found, uploaded, skipped and failed (0) files.
 2. **Given** one or more files could not be copied, **When** the job ends, **Then** it reports
-   failure, lists the relative path and reason for each failed file, and ends with a failure
-   status.
+   failure, lists the path and reason for each failed file that azcopy reports, and ends with a
+   failure status.
 3. **Given** a required setting is missing, or the certificate is rejected, **When** the job
    starts, **Then** it stops before copying anything, reports which setting or step failed, and
    ends with a failure status.
@@ -135,18 +140,19 @@ any part of them; there must be no matches.
   copies them correctly. Only the time targets stop applying.
 - **File changes during the run**: If a file changes or is deleted while the job runs, that file
   is reported as failed or skipped with a reason. It does not cause a silent mismatch.
-- **Unreadable files**: A file the job lacks permission to read is reported as failed and makes
-  the run fail. The remaining files are still attempted.
-- **Symbolic links**: The job does not follow them and reports them as skipped, which avoids
-  loops and copying outside the volume.
+- **Unreadable files**: A file the job lacks permission to read is reported by azcopy as failed
+  and makes the run fail. The remaining files are still attempted.
+- **Symbolic links**: Out of scope: the source volume never contains them (clarified
+  2026-12-20). azcopy does not follow links when syncing to Blob storage, and the job does not
+  look for or report them.
 - **Filesystem housekeeping folder**: Many volumes have a `lost+found` folder at their root that
-  the filesystem creates and only an administrator can open. The job ignores a folder with that
-  exact name at the volume root: it is not counted as found and its being unreadable is not a
-  failure. A folder with that name deeper in the tree is treated like any other folder.
+  only an administrator can open. The job's file count silently leaves out folders it cannot
+  read, so this folder is not counted as found.
 - **Objects with no source file**: Objects already in the container that have no matching
   source file are left untouched.
-- **Network interruptions**: Transient errors are retried a limited number of times. Errors
-  that persist mark the affected files as failed.
+- **Network interruptions**: azcopy retries each failed request a limited number of times.
+  Errors that persist make the run fail. Re-running is safe, because files copied earlier are
+  skipped; the Kubernetes Job re-runs a failed pod a limited number of times.
 - **Expired certificate or missing permission**: If the certificate has expired, or the
   technical account lacks permission on the container, the job fails at sign-in or on the first
   write with a clear message, before attempting the remaining files.
@@ -168,7 +174,7 @@ any part of them; there must be no matches.
   account is registered there. Target account, container, tenant identifier, and technical
   account identifier are all settings.
 - **FR-006**: All settings (source path, target account, container, optional prefix,
-  identity, certificate location, password source, log level, retry limits) MUST come from
+  identity, certificate location, password source, azcopy time limit) MUST come from
   environment variables provided at runtime.
 - **FR-007**: Before copying, the job MUST check that all required settings are present and
   valid. If any is missing or invalid, it MUST stop and name the problem setting, without
@@ -180,16 +186,17 @@ any part of them; there must be no matches.
   contents.
 - **FR-009**: The job MUST NOT delete or modify objects in the container that have no matching
   source file.
-- **FR-010**: The job MUST retry transient failures a bounded number of times before marking a
-  file as failed.
-- **FR-011**: After one file fails, the job MUST continue with the remaining files. The
-  exceptions are failures that affect every file (authentication, missing container, missing
-  permission), where it MUST stop immediately.
+- **FR-010**: Transient failures MUST be retried a bounded number of times before a file is
+  marked as failed. azcopy's built-in per-request retries meet this; the job adds no retry loop
+  of its own. *(Amended 2026-12-20.)*
+- **FR-011**: One failed file MUST NOT stop the remaining files from being attempted. Failures
+  that affect every file (authentication, missing container, missing permission) MUST end the
+  run with a failure status. *(Amended 2026-12-20.)*
 - **FR-012**: The job MUST end with a success status only if every regular file was uploaded
   or skipped as unchanged. In every other case it MUST end with a failure status.
 - **FR-013**: At the end of each run, the job MUST output a summary with counts of files
   found, uploaded, skipped and failed, plus the total bytes uploaded and the duration. For each
-  failed file it MUST list the relative path and reason.
+  failed file that azcopy reports, it MUST list the path and reason.
 - **FR-014**: All output MUST be structured, machine-readable log records, each carrying a
   timestamp, level and message.
 - **FR-015**: No output, at any log level and in any error path, MUST contain certificate
@@ -198,8 +205,8 @@ any part of them; there must be no matches.
   delete anything there.
 - **FR-017**: The job MUST be packaged as a container image that holds no credentials, and
   MUST run as a one-shot job that exits when done.
-- **FR-018**: The job MUST skip symbolic links and report them as skipped, without following
-  them.
+- **FR-018**: The job MUST NOT follow symbolic links. The source volume holds none, so the job
+  does not look for or report them. *(Amended 2026-12-20: "report them as skipped" removed.)*
 
 ### Key Entities
 
@@ -224,7 +231,8 @@ any part of them; there must be no matches.
   files and finishes within 1 minute.
 - **SC-003**: In 100% of tested failure scenarios (bad certificate, wrong password, missing
   setting, missing container, missing permission, unreadable file, network failure), the job
-  ends with a failure status and a message naming the cause.
+  ends with a failure status and a message naming the cause. For failures reported by azcopy,
+  the message is azcopy's own error text.
 - **SC-004**: A search of all captured output across every tested scenario finds 0 occurrences
   of the test certificate, password or token values.
 - **SC-005**: An operator can tell from the final summary alone whether the run succeeded and
@@ -250,8 +258,8 @@ any part of them; there must be no matches.
   files, or throughput tuning.
 - **Network**: The job's runtime environment has network access to the other environment's
   storage endpoint.
-- **Volume contents**: The source volume is mounted read-only and is not being actively written
-  during a run. Edge cases cover changes that happen anyway.
+- **Volume contents**: The source volume is mounted read-only, is not being actively written
+  during a run, and contains no symbolic links. Edge cases cover changes that happen anyway.
 - **Scheduling**: How often the job runs is decided by whoever deploys it (manual, scheduled, or
   pipeline-triggered). This feature only defines a single run.
 - **Out of scope**: Download, two-way sync, encryption beyond what the storage service provides,

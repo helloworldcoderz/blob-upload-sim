@@ -8,7 +8,7 @@ metadata:
   labels:
     app.kubernetes.io/name: blob-upload
 spec:
-  backoffLimit: 0                 # the wrapper retries; pod restarts would multiply that
+  backoffLimit: 2                 # re-run a failed pod up to twice; safe, unchanged files are skipped
   activeDeadlineSeconds: 1800
   ttlSecondsAfterFinished: 86400
   template:
