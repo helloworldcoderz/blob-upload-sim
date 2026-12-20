@@ -34,10 +34,9 @@ See [contracts/](./contracts/).
 
 ```bash
 az acr login --name <acr-name>
-docker build \
-  --build-arg AZCOPY_VERSION=<pinned 10.x.y> \
-  --build-arg AZCOPY_SHA256=<sha256 of that tarball> \
-  -t <acr-name>.azurecr.io/blob-upload:<tag> .
+# The base image digest and azcopy version/SHA-256 are pinned as Dockerfile defaults.
+# To change azcopy, add: --build-arg AZCOPY_VERSION=<10.x.y> --build-arg AZCOPY_SHA256=<sha256>
+docker build -t <acr-name>.azurecr.io/blob-upload:<tag> .
 docker push <acr-name>.azurecr.io/blob-upload:<tag>
 ```
 

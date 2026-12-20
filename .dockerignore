@@ -1,0 +1,33 @@
+# .dockerignore patterns only match at the context root unless prefixed with **/.
+# Every pattern below uses **/ so nested files are excluded too.
+
+# Secrets: never enter the build context (Constitution Principle I)
+**/*.pfx
+**/*.p12
+**/*.pem
+**/*.key
+**/*.crt
+**/.env
+**/.env.*
+**/*.secret.yaml
+**/secrets/
+
+# Python build and test artefacts
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/.venv/
+**/venv/
+
+# Not needed in the image
+.git/
+.gitignore
+tests/
+specs/
+.specify/
+.claude/
+deploy/
+Dockerfile*
+.dockerignore
+README.md
+requirements-dev.txt

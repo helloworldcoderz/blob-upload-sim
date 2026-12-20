@@ -3,3 +3,24 @@
 *.p12
 *.key
 .env
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+dist/
+*.egg-info/
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+
+# Kubernetes secrets must never be committed
+*.secret.yaml
+secrets/
+kubeconfig*
+.venv/

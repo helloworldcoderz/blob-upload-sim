@@ -1,0 +1,22 @@
+# Non-secret settings for the blob-upload Job.
+# Variable contract: specs/001-cross-env-blob-upload/contracts/environment.md
+# Replace every <placeholder>. The certificate password does NOT go here; it lives in the
+# blob-upload-credentials Secret, which is created out of band (see README.md).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blob-upload-config
+  labels:
+    app.kubernetes.io/name: blob-upload
+data:
+  AZURE_CLIENT_ID: "<service-principal-client-id-guid>"
+  AZURE_TENANT_ID: "<tenant-id-guid>"
+  STORAGE_ACCOUNT_NAME: "<target-storage-account>"
+  STORAGE_CONTAINER_NAME: "<target-container>"
+  SOURCE_PATH: "/data"
+  # Optional virtual folder inside the container, e.g. "inbound/app1". Empty = container root.
+  DESTINATION_PREFIX: ""
+  MAX_RETRIES: "3"
+  RETRY_BACKOFF_SECONDS: "10"
+  AZCOPY_TIMEOUT_SECONDS: "900"
+  LOG_LEVEL: "INFO"

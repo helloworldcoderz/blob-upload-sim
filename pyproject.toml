@@ -1,0 +1,11 @@
+[project]
+name = "blob-upload"
+version = "0.1.0"
+description = "One-shot job that syncs a mounted volume into an Azure Blob container via azcopy"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"

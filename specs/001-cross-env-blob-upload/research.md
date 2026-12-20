@@ -211,3 +211,22 @@ includes a check for each one.
 - **Rationale**: Principle V needs the command builder to be pure and tested without a network or
   real certificates. Live end-to-end checks are manual, in the quickstart, because the
   infrastructure is owned outside this project.
+
+---
+
+## Verification against azcopy 10.34.2 (2026-12-20)
+
+These checks used the pinned binary inside the built image, by reading the help text and
+searching the binary for strings. No Azure account was used, so behaviour that needs a live
+service is still open.
+
+| Quickstart §6 item | Research | Result |
+|---|---|---|
+| 1. `sync` skips by last-modified time only | R2 | **Confirmed.** The help text says: "By default, sync works off of the last modified times unless you override that default behavior by using the --compare-hash flag." |
+| 2. EndOfJob field names | R5 | **Corrected.** `JobStatus`, `TransfersCompleted`, `TransfersFailed`, `TransfersSkipped`, `TotalBytesTransferred`, `BytesOverWire`, `FailedTransfers` and `JobID` exist. The `CopyTransfers*` names assumed earlier **do not** exist, so `runner.SUMMARY_FIELDS` was updated. The statuses `CompletedWithSkipped` and `CompletedWithErrors` exist. |
+| 2b. Message when there is nothing to transfer | R5 | **Confirmed.** The text is "No transfers were scheduled.", which `runner.ALREADY_IN_SYNC` matches. Whether this run also emits an EndOfJob record is still unverified; both cases are handled. |
+| 3. Exit codes for Completed / CompletedWithErrors / Failed | R5 | **Open.** Needs a live run (quickstart V1, V3, V8). The success rule doesn't depend on the exit code alone. |
+| 4. Symlinks without `--follow-symlinks` | R8 | **Partly confirmed.** The help text says `--follow-symlinks` "is not supported for … Blob storage in case of sync", so links are never followed. Whether azcopy logs or counts them is unverified; the job's own scan reports them either way. |
+| 5. Error text patterns | R6 | **Partly confirmed.** "failed to perform Auto-login: %v" exists, and the AUTH pattern matches it case-insensitively. The 403 and ContainerNotFound texts come from the storage service, not the binary, and need a live run (quickstart V6, V7). |
+| Auto-login env var names | R3 | **Confirmed.** All of `AZCOPY_AUTO_LOGIN_TYPE`, `AZCOPY_SPA_APPLICATION_ID`, `AZCOPY_SPA_CERT_PATH`, `AZCOPY_SPA_CERT_PASSWORD`, `AZCOPY_TENANT_ID`, `AZCOPY_DISABLE_SYSLOG`, `AZCOPY_LOG_LOCATION` and `AZCOPY_JOB_PLAN_LOCATION` are present. |
+| `sync` flags used | R1 | **Confirmed.** `--recursive`, `--delete-destination`, `--put-md5` (shown in the sync examples), `--output-type`, `--log-level` and `--compare-hash` all exist. |

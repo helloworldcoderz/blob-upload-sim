@@ -30,11 +30,11 @@ and US4 are P1, and US3 is P2. Story labels keep the spec's numbering.
 
 **Purpose**: Project skeleton, tooling and secret-exclusion files
 
-- [ ] T001 Create the directory layout from plan.md: `src/blob_upload/`, `tests/unit/` and `deploy/k8s/`. Add empty `src/blob_upload/__init__.py` and `tests/unit/__init__.py`.
-- [ ] T002 [P] Create `pyproject.toml` with project metadata (name `blob-upload`, `requires-python = ">=3.12,<3.13"`, **no runtime dependencies**) and `[tool.pytest.ini_options]` with `pythonpath = ["src"]` and `testpaths = ["tests"]`.
-- [ ] T003 [P] Create `requirements-dev.txt` pinning pytest to an exact version (test-only; Technology Constraints).
-- [ ] T004 [P] Create `.gitignore`. It must exclude `*.pfx`, `*.p12`, `*.pem`, `*.key`, `.env`, `__pycache__/`, `.pytest_cache/` and virtualenv folders (Principle I).
-- [ ] T005 [P] Create `.dockerignore`. It must exclude `*.pfx`, `*.p12`, `*.pem`, `*.key`, `.env`, `.git/`, `tests/`, `specs/`, `.specify/`, `.claude/` and `__pycache__/` (research R9).
+- [X] T001 Create the directory layout from plan.md: `src/blob_upload/`, `tests/unit/` and `deploy/k8s/`. Add empty `src/blob_upload/__init__.py` and `tests/unit/__init__.py`.
+- [X] T002 [P] Create `pyproject.toml` with project metadata (name `blob-upload`, `requires-python = ">=3.12,<3.13"`, **no runtime dependencies**) and `[tool.pytest.ini_options]` with `pythonpath = ["src"]` and `testpaths = ["tests"]`.
+- [X] T003 [P] Create `requirements-dev.txt` pinning pytest to an exact version (test-only; Technology Constraints).
+- [X] T004 [P] Create `.gitignore`. It must exclude `*.pfx`, `*.p12`, `*.pem`, `*.key`, `.env`, `__pycache__/`, `.pytest_cache/` and virtualenv folders (Principle I).
+- [X] T005 [P] Create `.dockerignore`. It must exclude `*.pfx`, `*.p12`, `*.pem`, `*.key`, `.env`, `.git/`, `tests/`, `specs/`, `.specify/`, `.claude/` and `__pycache__/` (research R9).
 
 ---
 
@@ -48,34 +48,34 @@ non-negotiable).
 
 ### Tests (write first, must fail)
 
-- [ ] T006 [P] Write `tests/unit/test_config.py` covering `config.load(environ)`:
+- [X] T006 [P] Write `tests/unit/test_config.py` covering `config.load(environ)`:
   - every required variable missing, with **all** problems reported together;
   - each validation rule in data-model.md `Config.client_id`, `Config.tenant_id`, `Config.storage_account`, `Config.container`, `Config.source_path` (using `tmp_path`), `Config.cert_path` (fake file in `tmp_path`), `Config.max_retries`, `Config.retry_backoff_seconds`, `Config.azcopy_timeout_seconds` and `Config.log_level`;
   - defaults for the optional variables listed in contracts/environment.md;
   - `ConfigError` messages contain variable names but **no values**;
   - `repr()`/`str()` of `Config.cert_password` (`Secret`) is `'***'`.
-- [ ] T007 [P] Write `tests/unit/test_redact.py` covering:
+- [X] T007 [P] Write `tests/unit/test_redact.py` covering:
   - masking of registered secret values, including when they are embedded in longer strings;
   - PEM blocks, `sig=…` query values, `Authorization: Bearer …`, and `AZCOPY_SPA_CERT_PASSWORD=…` / `CERT_PASSWORD=…` assignments;
   - an empty secret is never registered, so nothing is over-masked;
   - non-secret text passes through unchanged.
-- [ ] T008 [P] Write `tests/unit/test_logging_setup.py`. Each record must be one JSON line with `ts` (ISO-8601 UTC, `Z`), `level`, `event` and `msg`, plus any extra fields. The redaction filter must mask registered secrets in `msg`, in extra fields and in formatted exception text. Format: contracts/cli-contract.md.
+- [X] T008 [P] Write `tests/unit/test_logging_setup.py`. Each record must be one JSON line with `ts` (ISO-8601 UTC, `Z`), `level`, `event` and `msg`, plus any extra fields. The redaction filter must mask registered secrets in `msg`, in extra fields and in formatted exception text. Format: contracts/cli-contract.md.
 
 ### Implementation
 
-- [ ] T009 [P] Implement `src/blob_upload/config.py` with:
+- [X] T009 [P] Implement `src/blob_upload/config.py` with:
   - a frozen `Config` dataclass;
   - a `Secret` wrapper (`reveal()`, with masked `__repr__`/`__str__`);
   - `ConfigError(problems: list[tuple[variable, reason]])`;
   - `load(environ: Mapping[str, str]) -> Config`, which enforces every field rule in data-model.md `Config.*` (`client_id`, `tenant_id`, `storage_account`, `container`, `source_path`, `destination_prefix`, `cert_path`, `cert_password`, `max_retries`, `retry_backoff_seconds`, `azcopy_timeout_seconds`, `log_level`) and reads the variable names from contracts/environment.md.
 
   `destination_prefix` normalisation is delegated to `command.normalize_prefix` (T016). Until then, store the raw value stripped of `/`, then switch to calling `normalize_prefix` in T016.
-- [ ] T010 [P] Implement `src/blob_upload/redact.py`. It provides `Redactor` with `register(secret: str)`, which ignores empty values, and `redact(text: str) -> str`, which masks with `***`. Use the pattern set from research R7. Provide a module-level default instance.
-- [ ] T011 Implement `src/blob_upload/logging_setup.py` (depends on T010). It provides:
+- [X] T010 [P] Implement `src/blob_upload/redact.py`. It provides `Redactor` with `register(secret: str)`, which ignores empty values, and `redact(text: str) -> str`, which masks with `***`. Use the pattern set from research R7. Provide a module-level default instance.
+- [X] T011 Implement `src/blob_upload/logging_setup.py` (depends on T010). It provides:
   - a `JsonFormatter` (stdlib `logging`, UTC timestamps, extra fields taken from `record.__dict__` minus the standard attributes);
   - a `RedactionFilter` that rewrites `msg`, `args`, extra string fields and `exc_text` through the `Redactor`;
   - `configure(level)`, which installs one stdout handler on the root logger.
-- [ ] T012 Run `python -m pytest tests/unit -q`. T006, T007 and T008 must pass.
+- [X] T012 Run `python -m pytest tests/unit -q`. T006, T007 and T008 must pass.
 
 **Checkpoint**: Config, redaction and logging are ready. User story work can start.
 
@@ -91,7 +91,7 @@ Blob names must match the relative paths and each Content-MD5 must match the loc
 
 ### Tests for User Story 1 (write first, must fail)
 
-- [ ] T013 [P] [US1] Write `tests/unit/test_command.py`:
+- [X] T013 [P] [US1] Write `tests/unit/test_command.py`:
   - `build(config)` returns the exact argv in contracts/azcopy-invocation.md, including the flags that must be present and those that must be absent;
   - the destination URL with and without a prefix;
   - the prefix normalisation table (`""`, `"/inbound/app1/"`, `"my folder"`, `"a/../b"` → `ConfigError`, `\`, `a//b`);
@@ -99,7 +99,7 @@ Blob names must match the relative paths and each Content-MD5 must match the loc
   - `build()` never sets `HOME`, `AZCOPY_LOG_LOCATION` or `AZCOPY_JOB_PLAN_LOCATION`.
 
   Use fake GUIDs and a fake password only.
-- [ ] T014 [P] [US1] Write `tests/unit/test_scan.py` using `tmp_path`:
+- [X] T014 [P] [US1] Write `tests/unit/test_scan.py` using `tmp_path`:
   - a nested tree, giving the correct data-model.md `SourceScan.file_count` and `SourceScan.total_bytes`;
   - a zero-byte file is counted;
   - a symlink to a file and a symlink to a directory both go to `SourceScan.skipped_symlinks` and aren't followed;
@@ -107,31 +107,31 @@ Blob names must match the relative paths and each Content-MD5 must match the loc
   - a missing root raises.
 
   Skip the symlink cases on platforms that can't create them.
-- [ ] T015 [P] [US1] Write the parsing tests in `tests/unit/test_runner.py`. Feed recorded azcopy JSON-lines output (`Init`, `Progress`, `Info`, `EndOfJob`) to the parser and assert that data-model.md `AttemptResult.job_id`, `AttemptResult.job_status`, `AttemptResult.transferred`, `AttemptResult.skipped`, `AttemptResult.failed` and `AttemptResult.bytes_transferred` are filled correctly. Non-JSON lines must be tolerated without crashing.
+- [X] T015 [P] [US1] Write the parsing tests in `tests/unit/test_runner.py`. Feed recorded azcopy JSON-lines output (`Init`, `Progress`, `Info`, `EndOfJob`) to the parser and assert that data-model.md `AttemptResult.job_id`, `AttemptResult.job_status`, `AttemptResult.transferred`, `AttemptResult.skipped`, `AttemptResult.failed` and `AttemptResult.bytes_transferred` are filled correctly. Non-JSON lines must be tolerated without crashing.
 
 ### Implementation for User Story 1
 
-- [ ] T016 [P] [US1] Implement `src/blob_upload/command.py`:
+- [X] T016 [P] [US1] Implement `src/blob_upload/command.py`:
   - frozen `AzcopyInvocation` (data-model.md `AzcopyInvocation.argv`, `AzcopyInvocation.env_overrides` and `AzcopyInvocation.destination_url`);
   - `normalize_prefix(raw) -> str | None`;
   - `destination_url(config)`;
   - `build(config) -> AzcopyInvocation`, which is pure (no I/O), exactly as in contracts/azcopy-invocation.md.
 
   Then update `config.load` (T009) to use `normalize_prefix` for data-model.md `Config.destination_prefix`.
-- [ ] T017 [P] [US1] Implement `src/blob_upload/scan.py`: `scan(source_path) -> SourceScan`. It uses `os.walk(followlinks=False)`, reads metadata only and never opens files (FR-016), and fills data-model.md `SourceScan.file_count`, `SourceScan.total_bytes`, `SourceScan.skipped_symlinks` and `SourceScan.unreadable` (directories reported through `os.walk`'s `onerror`). Log each symlink as a `scan.symlink_skipped` event.
-- [ ] T018 [US1] Implement the single-attempt execution and parsing in `src/blob_upload/runner.py`:
+- [X] T017 [P] [US1] Implement `src/blob_upload/scan.py`: `scan(source_path) -> SourceScan`. It uses `os.walk(followlinks=False)`, reads metadata only and never opens files (FR-016), and fills data-model.md `SourceScan.file_count`, `SourceScan.total_bytes`, `SourceScan.skipped_symlinks` and `SourceScan.unreadable` (directories reported through `os.walk`'s `onerror`). Log each symlink as a `scan.symlink_skipped` event.
+- [X] T018 [US1] Implement the single-attempt execution and parsing in `src/blob_upload/runner.py`:
   - `parse_output(lines) -> partial AttemptResult`;
   - `run_once(invocation, attempt, timeout, run_process=subprocess.run)`. It runs azcopy with `env = os.environ | invocation.env_overrides`, captures stdout and stderr as text, and logs `azcopy.start` (argv) and one `azcopy.output` record per line. Lines are not redacted yet (US4).
 
   Keep the EndOfJob field-name mapping in one module-level dict, so it can be adjusted later (quickstart §6).
-- [ ] T019 [US1] Implement a minimal `src/blob_upload/main.py`: `main(environ=os.environ) -> int`. It calls `logging_setup.configure`, `config.load`, `scan.scan` and `command.build`, makes one `runner.run_once` call, and logs `run.start` and `scan.done`. It returns 0 if the attempt exit code is 0 and `JobStatus` is `Completed`, otherwise 1. The full exit-code mapping comes in US2.
-- [ ] T020 [US1] Implement `src/blob_upload/__main__.py`: `raise SystemExit(main())`.
-- [ ] T021 [P] [US1] Create the multi-stage `Dockerfile` per research R9:
+- [X] T019 [US1] Implement a minimal `src/blob_upload/main.py`: `main(environ=os.environ) -> int`. It calls `logging_setup.configure`, `config.load`, `scan.scan` and `command.build`, makes one `runner.run_once` call, and logs `run.start` and `scan.done`. It returns 0 if the attempt exit code is 0 and `JobStatus` is `Completed`, otherwise 1. The full exit-code mapping comes in US2.
+- [X] T020 [US1] Implement `src/blob_upload/__main__.py`: `raise SystemExit(main())`.
+- [X] T021 [P] [US1] Create the multi-stage `Dockerfile` per research R9:
   - download stage: `ARG AZCOPY_VERSION`, `ARG AZCOPY_SHA256`, fetch the azcopy v10 linux-amd64 tarball, run `sha256sum -c`, extract the binary;
   - final stage: `python:3.12-slim` (pin the digest in T045), `COPY` only the `azcopy` binary to `/usr/local/bin/` and `src/` to `/app/src`, `ENV PYTHONPATH=/app/src PYTHONDONTWRITEBYTECODE=1`, create user and group `app` with UID/GID 10001, `USER 10001`, `ENTRYPOINT ["python", "-m", "blob_upload"]`;
   - no pip install. `HOME` and the `AZCOPY_*` locations are **not** set here.
-- [ ] T022 [P] [US1] Create `deploy/k8s/configmap.yaml` (`blob-upload-config`) with placeholder values for every ConfigMap-sourced variable in contracts/environment.md.
-- [ ] T023 [P] [US1] Create `deploy/k8s/job.yaml` per research R10:
+- [X] T022 [P] [US1] Create `deploy/k8s/configmap.yaml` (`blob-upload-config`) with placeholder values for every ConfigMap-sourced variable in contracts/environment.md.
+- [X] T023 [P] [US1] Create `deploy/k8s/job.yaml` per research R10:
   - Job settings: `restartPolicy: Never`, `backoffLimit: 0`, `activeDeadlineSeconds: 1800`, `ttlSecondsAfterFinished: 86400`, `automountServiceAccountToken: false`.
   - Pod securityContext: `runAsNonRoot: true`, `runAsUser`/`runAsGroup`/`fsGroup: 10001`, `seccompProfile: RuntimeDefault`.
   - Container securityContext: `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]`.
@@ -146,7 +146,7 @@ Blob names must match the relative paths and each Content-MD5 must match the loc
     - `emptyDir` at `/tmp`.
   - Small resource requests and limits.
   - **No Secret manifest.**
-- [ ] T024 [US1] Run `python -m pytest tests/unit -q`. T013, T014 and T015 must pass.
+- [X] T024 [US1] Run `python -m pytest tests/unit -q`. T013, T014 and T015 must pass.
 
 **Checkpoint**: The MVP copies the tree. Validate with quickstart V1 and V11.
 
@@ -163,20 +163,20 @@ V8 (retries, then exit 3). A clean run gives exit 0 with `failed: 0`.
 
 ### Tests for User Story 2 (write first, must fail)
 
-- [ ] T025 [P] [US2] Add classification tests to `tests/unit/test_runner.py`. They must check:
+- [X] T025 [P] [US2] Add classification tests to `tests/unit/test_runner.py`. They must check:
   - every row of the data-model.md `AttemptResult.error_class` classification rule;
   - a missing EndOfJob is a failure, never `NONE`;
   - exit code 0 with `CompletedWithErrors`, or with `failed > 0`, is a failure;
   - sample error texts for `AUTH` (`AADSTS…`, auto-login failure), `PERMISSION` (`AuthorizationPermissionMismatch`, 403) and `CONTAINER_NOT_FOUND`;
   - a timeout gives `TIMEOUT` with data-model.md `AttemptResult.exit_code` set to `None`;
   - `FileNotFoundError` from the process call gives `AZCOPY_MISSING`.
-- [ ] T026 [P] [US2] Add retry-loop tests to `tests/unit/test_runner.py`, using an injected fake `run_once` and `sleep`. They must check:
+- [X] T026 [P] [US2] Add retry-loop tests to `tests/unit/test_runner.py`, using an injected fake `run_once` and `sleep`. They must check:
   - backoff sequence 10, 20, 40 for the default data-model.md `Config.max_retries` and `Config.retry_backoff_seconds`;
   - at most `max_retries + 1` attempts;
   - no retry for `AUTH`, `PERMISSION`, `CONTAINER_NOT_FOUND` or `AZCOPY_MISSING`;
   - an immediate stop on the first `NONE`;
   - a `retry.wait` record with the fields from contracts/cli-contract.md.
-- [ ] T027 [P] [US2] Write `tests/unit/test_main.py` for exit-code mapping, with `config`, `scan` and the runner patched. Cover:
+- [X] T027 [P] [US2] Write `tests/unit/test_main.py` for exit-code mapping, with `config`, `scan` and the runner patched. Cover:
   - a config error gives 2 and one `config.invalid` record listing the variable names;
   - a missing or unreadable source root gives 2;
   - `NONE` gives 0;
@@ -187,21 +187,21 @@ V8 (retries, then exit 3). A clean run gives exit 0 with `failed: 0`.
 
 ### Implementation for User Story 2
 
-- [ ] T028 [US2] In `src/blob_upload/runner.py`, add:
+- [X] T028 [US2] In `src/blob_upload/runner.py`, add:
   - the `ErrorClass` enum and `classify(result, output_text) -> ErrorClass`, a pure function with the patterns in one module-level table, implementing the data-model.md `AttemptResult.error_class` rule;
   - timeout handling (`subprocess.TimeoutExpired` → `TIMEOUT`, data-model.md `Config.azcopy_timeout_seconds`);
   - `FileNotFoundError`/`PermissionError` → `AZCOPY_MISSING`;
   - `azcopy.end` logging.
-- [ ] T029 [US2] In `src/blob_upload/runner.py`, add `fetch_failed_paths(job_id, env, run_process)`. It runs `azcopy jobs show <jobId> --with-status=Failed --output-type=json` with a 60 s timeout and returns data-model.md `AttemptResult.failed_paths`. Any error in this follow-up gives an empty tuple and a WARNING record, never an exception (contracts/azcopy-invocation.md).
-- [ ] T030 [US2] In `src/blob_upload/runner.py`, add `run_with_retries(invocation, config, run_once=…, sleep=time.sleep) -> list[AttemptResult]`. It follows the state transitions in data-model.md, using data-model.md `Config.max_retries` and `Config.retry_backoff_seconds` with backoff `base × 2^(n-1)`, and logs `retry.wait` before each sleep.
-- [ ] T031 [US2] Finish `src/blob_upload/main.py`:
+- [X] T029 [US2] In `src/blob_upload/runner.py`, add `fetch_failed_paths(job_id, env, run_process)`. It runs `azcopy jobs show <jobId> --with-status=Failed --output-type=json` with a 60 s timeout and returns data-model.md `AttemptResult.failed_paths`. Any error in this follow-up gives an empty tuple and a WARNING record, never an exception (contracts/azcopy-invocation.md).
+- [X] T030 [US2] In `src/blob_upload/runner.py`, add `run_with_retries(invocation, config, run_once=…, sleep=time.sleep) -> list[AttemptResult]`. It follows the state transitions in data-model.md, using data-model.md `Config.max_retries` and `Config.retry_backoff_seconds` with backoff `base × 2^(n-1)`, and logs `retry.wait` before each sleep.
+- [X] T031 [US2] Finish `src/blob_upload/main.py`:
   - catch `ConfigError` → exit 2 and log `config.invalid` with `problems`;
   - missing or unreadable source root → exit 2;
   - call `run_with_retries`, then build `RunSummary` (data-model.md `RunSummary.*`) from the `SourceScan` and the last `AttemptResult`;
   - map to exit codes exactly as in contracts/cli-contract.md;
   - wrap everything in a top-level `except Exception` that logs one record with the redacted `exc` field and returns 1;
   - always emit `run.summary`: INFO on success, ERROR on failure.
-- [ ] T032 [US2] Run `python -m pytest tests/unit -q`. T025, T026 and T027 must pass.
+- [X] T032 [US2] Run `python -m pytest tests/unit -q`. T025, T026 and T027 must pass.
 
 **Checkpoint**: The outcome is unambiguous for every failure class. Validate with quickstart
 V5–V8 and V10.
@@ -219,22 +219,22 @@ never appears in captured stdout or stderr.
 
 ### Tests for User Story 4 (write first, must fail)
 
-- [ ] T033 [P] [US4] Add end-to-end secret-leak tests to `tests/unit/test_main.py`. Set `CERT_PASSWORD="Zz-NOT-REAL-9f3e"` and use a fake `run_process` whose stdout and stderr echo that password, a PEM block, a `sig=` URL and a `Bearer` token. Run `main()` at DEBUG through four paths: success, AUTH failure, retries-exhausted, and an unexpected exception raised with the password in its message. Assert that none of these values appears anywhere in `capsys`/`caplog` output.
-- [ ] T034 [P] [US4] Add to `tests/unit/test_command.py`:
+- [X] T033 [P] [US4] Add end-to-end secret-leak tests to `tests/unit/test_main.py`. Set `CERT_PASSWORD="Zz-NOT-REAL-9f3e"` and use a fake `run_process` whose stdout and stderr echo that password, a PEM block, a `sig=` URL and a `Bearer` token. Run `main()` at DEBUG through four paths: success, AUTH failure, retries-exhausted, and an unexpected exception raised with the password in its message. Assert that none of these values appears anywhere in `capsys`/`caplog` output.
+- [X] T034 [P] [US4] Add to `tests/unit/test_command.py`:
   - the child environment built by the runner contains `AZCOPY_SPA_CERT_PASSWORD` but **not** `CERT_PASSWORD`;
   - `AzcopyInvocation.argv` contains no secret value;
   - `repr(invocation)` doesn't show `env_overrides` values (data-model.md `AzcopyInvocation.env_overrides`).
 
 ### Implementation for User Story 4
 
-- [ ] T035 [US4] In `src/blob_upload/main.py`, register data-model.md `Config.cert_password` with the default `Redactor` right after `config.load` succeeds, before anything else is logged. Also register the raw `CERT_PASSWORD` from `environ` **before** validation, so even a `config.invalid` path can't leak it.
-- [ ] T036 [US4] In `src/blob_upload/runner.py`:
+- [X] T035 [US4] In `src/blob_upload/main.py`, register data-model.md `Config.cert_password` with the default `Redactor` right after `config.load` succeeds, before anything else is logged. Also register the raw `CERT_PASSWORD` from `environ` **before** validation, so even a `config.invalid` path can't leak it.
+- [X] T036 [US4] In `src/blob_upload/runner.py`:
   - send every azcopy stdout and stderr line through `redact` before logging or classification;
   - build the child env as `os.environ` minus `CERT_PASSWORD`, plus `env_overrides`;
   - log `argv` only after redaction;
   - never log the env.
-- [ ] T037 [US4] In `src/blob_upload/command.py`, give `AzcopyInvocation` a custom `__repr__` that masks `env_overrides` values (for example with `field(repr=False)` plus a key-only summary).
-- [ ] T038 [US4] Run `python -m pytest tests/unit -q`. T033 and T034 must pass.
+- [X] T037 [US4] In `src/blob_upload/command.py`, give `AzcopyInvocation` a custom `__repr__` that masks `env_overrides` values (for example with `field(repr=False)` plus a key-only summary).
+- [X] T038 [US4] Run `python -m pytest tests/unit -q`. T033 and T034 must pass.
 
 **Checkpoint**: The credential guarantee is backed by tests. Validate with quickstart V6 and V12.
 
@@ -251,15 +251,15 @@ failure finishes the copy.
 
 ### Tests for User Story 3 (write first, must fail)
 
-- [ ] T039 [P] [US3] Add to `tests/unit/test_command.py`:
+- [X] T039 [P] [US3] Add to `tests/unit/test_command.py`:
   - argv uses the `sync` subcommand, includes `--delete-destination=false`, and does **not** include `--compare-hash`, `--overwrite` or `--mirror-mode`. These pin FR-008, FR-009 and research R1/R2.
-- [ ] T040 [P] [US3] Add to `tests/unit/test_runner.py`: an EndOfJob sample for an all-skipped re-run maps to `transferred=0`, `skipped=N`, `failed=0` and is classified as `NONE` (data-model.md `AttemptResult.skipped`).
-- [ ] T041 [P] [US3] Add to `tests/unit/test_main.py`: when the attempt reports all files skipped, `run.summary` shows `status: success`, `uploaded: 0` and `skipped == files_found` (data-model.md `RunSummary.status`).
+- [X] T040 [P] [US3] Add to `tests/unit/test_runner.py`: an EndOfJob sample for an all-skipped re-run maps to `transferred=0`, `skipped=N`, `failed=0` and is classified as `NONE` (data-model.md `AttemptResult.skipped`).
+- [X] T041 [P] [US3] Add to `tests/unit/test_main.py`: when the attempt reports all files skipped, `run.summary` shows `status: success`, `uploaded: 0` and `skipped == files_found` (data-model.md `RunSummary.status`).
 
 ### Implementation for User Story 3
 
-- [ ] T042 [US3] Confirm that the skip counter in the EndOfJob field mapping in `src/blob_upload/runner.py` feeds `RunSummary` `skipped`. Map the sync-specific counter names; quickstart §6 item 2 must be confirmed against the pinned azcopy.
-- [ ] T043 [US3] Run `python -m pytest tests/unit -q`. T039, T040 and T041 must pass.
+- [X] T042 [US3] Confirm that the skip counter in the EndOfJob field mapping in `src/blob_upload/runner.py` feeds `RunSummary` `skipped`. Map the sync-specific counter names; quickstart §6 item 2 must be confirmed against the pinned azcopy.
+- [X] T043 [US3] Run `python -m pytest tests/unit -q`. T039, T040 and T041 must pass.
 
 **Checkpoint**: All four user stories work. Validate with quickstart V2–V4 and V9.
 
@@ -269,7 +269,7 @@ failure finishes the copy.
 
 **Purpose**: Pinning, docs and end-to-end validation
 
-- [ ] T044 [P] Write `README.md`. Include:
+- [X] T044 [P] Write `README.md`. Include:
   - purpose;
   - the environment-variable table, linking to `specs/001-cross-env-blob-upload/contracts/environment.md`;
   - exit codes, linking to contracts/cli-contract.md;
@@ -278,14 +278,14 @@ failure finishes the copy.
   - running the Job and reading `run.summary`.
 
   It must contain **no real identifiers or secrets**.
-- [ ] T045 Pin the versions:
+- [X] T045 Pin the versions:
   - the `python:3.12-slim` digest in `Dockerfile`;
   - the azcopy `AZCOPY_VERSION` and `AZCOPY_SHA256` defaults in `Dockerfile`, taken from the official release;
   - the pytest version in `requirements-dev.txt`.
 
   Check that `docker build` succeeds and that `docker run --entrypoint id` shows `uid=10001`.
 - [ ] T046 Against the pinned azcopy, run the five checks in quickstart.md §6: time-only skip, EndOfJob field names, exit codes, symlink handling, and error text patterns. Adjust the field-mapping and pattern tables in `src/blob_upload/runner.py` if needed, and record the results under the matching items in `specs/001-cross-env-blob-upload/research.md` (R2, R5, R6, R8).
-- [ ] T047 [P] Scan the repository and the build context for secrets. There must be no `*.pfx`, `*.p12`, `*.pem` or `*.key` files and no password-like literals outside test fakes. `docker history --no-trunc` must show no secret references (quickstart §2).
+- [X] T047 [P] Scan the repository and the build context for secrets. There must be no `*.pfx`, `*.p12`, `*.pem` or `*.key` files and no password-like literals outside test fakes. `docker history --no-trunc` must show no secret references (quickstart §2).
 - [ ] T048 Run the full validation in `specs/001-cross-env-blob-upload/quickstart.md`, V1–V12, on AKS, and record pass/fail for each scenario, including SC-002 timings.
 
 ---

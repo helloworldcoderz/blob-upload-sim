@@ -1,0 +1,86 @@
+# One-shot upload Job. Hardened per Constitution Principle VI and research R10.
+# Replace <placeholders>. The Secret "blob-upload-credentials" (keys: cert.pfx, cert-password)
+# must already exist; it is never committed (see README.md).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: blob-upload
+  labels:
+    app.kubernetes.io/name: blob-upload
+spec:
+  backoffLimit: 0                 # the wrapper retries; pod restarts would multiply that
+  activeDeadlineSeconds: 1800
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: blob-upload
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001            # lets the non-root user read the 0440 Secret files
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: blob-upload
+          image: <acr-name>.azurecr.io/blob-upload:<tag>
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: blob-upload-config
+          env:
+            - name: CERT_PATH
+              value: /var/run/secrets/blob-upload/cert.pfx
+            - name: CERT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: blob-upload-credentials
+                  key: cert-password
+                  optional: true  # a PFX without a password is allowed
+            # Root filesystem is read-only: everything azcopy writes goes to the /tmp emptyDir.
+            - name: HOME
+              value: /tmp
+            - name: AZCOPY_LOG_LOCATION
+              value: /tmp
+            - name: AZCOPY_JOB_PLAN_LOCATION
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - name: source
+              mountPath: /data
+              readOnly: true
+            - name: credentials
+              mountPath: /var/run/secrets/blob-upload
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: source
+          persistentVolumeClaim:
+            claimName: <source-pvc-name>
+            readOnly: true
+        - name: credentials
+          secret:
+            secretName: blob-upload-credentials
+            defaultMode: 0440
+            items:
+              - key: cert.pfx
+                path: cert.pfx
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
